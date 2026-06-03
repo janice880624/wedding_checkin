@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>婚禮賓客報到系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #8B6914;
+    --gold-dim: rgba(139,105,20,0.18);
+    --green: #2e8b3a;
+    --text: #2a1f0e;
+    --text-soft: #7a6030;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; background: #faf8f5; font-family: 'Noto Serif TC', Georgia, serif; color: var(--text); }
+
+  @keyframes fadeIn    { from { opacity:0; transform:translateY(8px);  } to { opacity:1; transform:translateY(0); } }
+  @keyframes slideDown { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ── Header ── */
+  header { text-align: center; padding: 24px 16px 16px; border-bottom: 1px solid var(--gold-dim); background:#fff; }
+  .sub-label { font-size: 10px; letter-spacing: 7px; color: var(--gold); opacity: .8; margin-bottom: 6px; }
+  h1 { font-family: 'Playfair Display', serif; font-size: clamp(22px,4vw,40px); font-weight:700; color:#5a3e10; letter-spacing:2px; }
+  .en-label { font-size: 11px; letter-spacing: 4px; color: #a08040; opacity: .65; margin-top: 4px; }
+  .demo-badge { margin-top: 8px; font-size: 11px; color: var(--gold); opacity: .65; }
+
+  /* ── Section wrapper ── */
+  .section { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+  .section + .section { padding-top: 0; }
+  .section-title {
+    font-size: 11px; letter-spacing: 3px; color: var(--gold); opacity: .85;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background: var(--gold-dim); }
+
+  /* ── Panel ── */
+  .panel { background:#fff; border:1px solid var(--gold-dim); border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(139,105,20,.07); }
+
+  /* ══ SECTION 1：搜尋 ══ */
+  .search-row { display: flex; gap: 16px; align-items: flex-start; }
+  .search-col  { flex: 0 0 320px; }
+  .info-col    { flex: 1; min-width: 0; }
+  @media(max-width:640px) { .search-row { flex-direction: column; } .search-col { flex: none; width:100%; } }
+
+  .search-wrap { position: relative; }
+  #searchInput {
+    width:100%; padding:12px 40px 12px 16px;
+    background:#f5f0e8; border:1px solid rgba(139,105,20,.25);
+    border-radius:10px; color:var(--text);
+    font-size:16px; font-family:inherit; letter-spacing:1px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  #searchInput:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(139,105,20,.1); }
+  #searchInput::placeholder { color:rgba(90,62,16,.35); }
+  #clearBtn {
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:rgba(90,62,16,.4);
+    cursor:pointer; font-size:20px; display:none; line-height:1;
+  }
+  #dropdown {
+    margin-top:6px; display:none; position:relative; z-index:50;
+    background:#fff; border:1px solid rgba(139,105,20,.2); border-radius:10px;
+    overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.1); animation:slideDown .2s ease;
+  }
+  .drop-item {
+    width:100%; display:flex; justify-content:space-between; align-items:center;
+    padding:10px 16px; background:transparent; border:none;
+    border-bottom:1px solid rgba(139,105,20,.07);
+    color:var(--text); cursor:pointer; font-size:14px; font-family:inherit;
+    transition:background .15s;
+  }
+  .drop-item:last-child { border-bottom:none; }
+  .drop-item:hover { background:#f5f0e8; }
+  .drop-item .d-tbl { font-size:12px; color:var(--gold); }
+  #noResult { padding:10px 16px; font-size:13px; color:rgba(90,62,16,.4); text-align:center; }
+
+  /* Guest info */
+  #guestPanel { display:none; animation:fadeIn .3s ease; }
+  .guest-card { background:#fdf8ee; border:1px solid rgba(139,105,20,.18); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .gc-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .guest-name { font-size:20px; font-weight:600; letter-spacing:2px; color:#3a2808; }
+  .badge { font-size:11px; border-radius:20px; padding:3px 11px; font-family:inherit; }
+  .badge-pending { background:#fdf3d0; color:#7a5a10; border:1px solid rgba(139,105,20,.3); }
+  .badge-done    { background:#e8f5e9; color:#2e7d32; border:1px solid rgba(46,139,58,.3); }
+  .gc-meta { font-size:13px; color:var(--text-soft); }
+  .gc-meta b { color:var(--gold); }
+
+  .tm-label { font-size:11px; letter-spacing:2px; color:var(--gold); opacity:.8; margin-bottom:8px; }
+  .tm-row {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:7px 12px; border-radius:8px; border:1px solid rgba(139,105,20,.09); margin-bottom:5px;
+  }
+  .tm-row.me    { background:#fdf3d0; }
+  .tm-row.other { background:#faf8f5; }
+  .tm-name { font-size:14px; }
+  .tm-rel  { font-size:11px; color:#9a8060; margin-left:6px; }
+  .btn-sm {
+    padding:4px 12px; font-size:12px; font-family:inherit;
+    background:linear-gradient(135deg,#c9a227,#9a7510);
+    border:none; border-radius:6px; color:#fff; cursor:pointer; font-weight:700;
+    transition:transform .15s;
+  }
+  .btn-sm:hover { transform:scale(1.05); }
+  .done-mark { font-size:12px; color:var(--green); }
+  .btn-main {
+    width:100%; padding:13px; margin-top:4px;
+    background:linear-gradient(135deg,#b8860b,#d4af37,#b8860b);
+    border:none; border-radius:10px; color:#fff;
+    font-size:15px; font-weight:700; letter-spacing:4px; font-family:inherit;
+    cursor:pointer; box-shadow:0 3px 10px rgba(180,130,10,.25);
+    transition:transform .15s, filter .15s;
+  }
+  .btn-main:hover:not(:disabled) { transform:scale(1.02); filter:brightness(1.08); }
+  .btn-main:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* ══ SECTION 2：地圖 ══ */
+  .map-outer {
+    overflow:hidden; border-radius:12px; border:1px solid var(--gold-dim);
+    background:#f9f6f0; touch-action:none; cursor:grab; user-select:none;
+    position:relative;
+  }
+  .map-outer:active { cursor:grabbing; }
+  .map-inner { width:100%; transform-origin:0 0; will-change:transform; }
+  #venueMap  { width:100%; display:block; }
+  .map-controls {
+    position:absolute; bottom:10px; right:10px; display:flex; gap:6px;
+  }
+  .map-btn {
+    width:32px; height:32px; border-radius:8px; border:1px solid var(--gold-dim);
+    background:#fff; color:var(--gold); font-size:18px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 6px rgba(0,0,0,.1); transition:background .15s;
+  }
+  .map-btn:hover { background:#fdf3d0; }
+
+  .map-tooltip {
+    display:none; position:fixed;
+    background:#fff; border:1px solid rgba(139,105,20,.2);
+    border-radius:10px; padding:10px 14px; min-width:130px;
+    pointer-events:none; z-index:100;
+    box-shadow:0 4px 14px rgba(0,0,0,.12); animation:fadeIn .15s ease;
+  }
+  .tt-title { font-size:12px; color:var(--gold); margin-bottom:5px; letter-spacing:1px; }
+  .tt-guest { font-size:13px; padding:1px 0; }
+  .tt-guest.ck { color:var(--green); }
+
+  #tableDetail {
+    display:none; margin-top:12px; padding:12px 16px;
+    background:#fdf8ee; border:1px solid var(--gold-dim); border-radius:10px;
+    animation:fadeIn .2s ease;
+  }
+  .td-title { font-size:12px; color:var(--gold); margin-bottom:10px; }
+  .td-chips { display:flex; flex-wrap:wrap; gap:7px; }
+  .td-chip {
+    padding:5px 13px; font-size:13px; border-radius:7px; cursor:pointer;
+    border:1px solid rgba(139,105,20,.22); background:#fff;
+    color:var(--text); font-family:inherit; transition:background .15s;
+    box-shadow:0 1px 3px rgba(0,0,0,.05);
+  }
+  .td-chip.ck { border-color:rgba(46,139,58,.35); background:#e8f5e9; color:#2e7d32; }
+  .td-chip:hover { background:#fdf3d0; }
+
+  /* ══ SECTION 3：報到率 ══ */
+  .rate-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  .rate-card { background:#fff; border:1px solid var(--gold-dim); border-radius:12px; padding:16px 20px; box-shadow:0 2px 8px rgba(139,105,20,.06); }
+  .rate-num  { font-size:32px; font-weight:700; color:var(--gold); font-family:'Playfair Display',serif; }
+  .rate-label { font-size:12px; color:var(--text-soft); margin-top:2px; letter-spacing:1px; }
+  .progress-wrap { margin-top:16px; }
+  .progress-label { display:flex; justify-content:space-between; font-size:12px; color:var(--text-soft); margin-bottom:6px; }
+  .progress-bar { height:8px; background:#f0ebe0; border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:4px; background:linear-gradient(90deg,#c9a227,#e8c84a); transition:width .6s ease; }
+
+  /* ── Toast ── */
+  #toast {
+    display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    padding:11px 24px; border-radius:10px; font-size:14px; font-weight:500;
+    z-index:999; white-space:nowrap; animation:slideDown .3s ease;
+    box-shadow:0 6px 24px rgba(0,0,0,.12);
+  }
+  #toast.success { background:#e8f5e9; border:1px solid rgba(46,139,58,.4);  color:#1b5e20; }
+  #toast.warning { background:#fff8e1; border:1px solid rgba(180,140,20,.4); color:#7a5a10; }
+  #toast.error   { background:#fde8e8; border:1px solid rgba(200,60,60,.4);  color:#8b1a1a; }
+
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-thumb { background:rgba(139,105,20,.2); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="sub-label">✦ WEDDING RECEPTION ✦</div>
+  <h1>婚禮賓客報到</h1>
+  <div class="en-label">GUEST CHECK-IN SYSTEM</div>
+  <div class="demo-badge" id="demoLabel">⚡ 示範模式 — 請設定 Google Sheet 後正式使用</div>
+</header>
+
+<!-- SECTION 1：搜尋賓客 -->
+<div class="section">
+  <div class="section-title">✦ 搜尋賓客</div>
+  <div class="search-row">
+
+    <!-- 搜尋框 -->
+    <div class="search-col panel">
+      <div class="search-wrap">
+        <input id="searchInput" type="text" placeholder="輸入賓客姓名…" autocomplete="off">
+        <button id="clearBtn" onclick="clearSearch()">×</button>
+      </div>
+      <div id="dropdown">
+        <div id="noResult" style="display:none">找不到此賓客</div>
+      </div>
+    </div>
+
+    <!-- 賓客詳情 -->
+    <div class="info-col" id="guestPanel">
+      <div class="panel">
+        <div class="guest-card">
+          <div class="gc-top">
+            <span class="guest-name" id="gName"></span>
+            <span class="badge" id="gBadge"></span>
+          </div>
+          <div class="gc-meta">🪑 第 <b id="gTable"></b> 桌 &nbsp;｜&nbsp; <span id="gRelation"></span></div>
+        </div>
+        <div class="tm-label" id="tmLabel"></div>
+        <div id="tmList" style="margin-bottom:12px"></div>
+        <button class="btn-main" id="mainCheckinBtn" onclick="checkinSelected()">✓ 確認報到</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SECTION 2：會場座位圖 -->
+<div class="section">
+  <div class="section-title">✦ 會場座位圖</div>
+  <div class="panel" style="padding:12px">
+    <div class="map-outer" id="mapOuter">
+      <div class="map-inner" id="mapInner">
+        <svg id="venueMap" viewBox="-4 5 118 70" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="map-controls">
+        <button class="map-btn" onclick="zoomMap(1.25)" title="放大">＋</button>
+        <button class="map-btn" onclick="zoomMap(0.8)"  title="縮小">－</button>
+        <button class="map-btn" onclick="resetMap()"    title="重設">⊙</button>
+      </div>
+    </div>
+    <div id="tableDetail">
+      <div class="td-title" id="tdTitle"></div>
+      <div class="td-chips" id="tdChips"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 3：報到率 -->
+<div class="section">
+  <div class="section-title">✦ 報到統計</div>
+  <div class="rate-grid">
+    <div class="rate-card">
+      <div class="rate-num" id="rateChecked">0</div>
+      <div class="rate-label">已報到人數</div>
+    </div>
+    <div class="rate-card">
+      <div class="rate-num" id="rateTotal">0</div>
+      <div class="rate-label">賓客總人數</div>
+    </div>
+    <div class="rate-card">
+      <div class="rate-num" id="ratePct">0%</div>
+      <div class="rate-label">整體報到率</div>
+    </div>
+    <div class="rate-card">
+      <div class="rate-num" id="ratePending">0</div>
+      <div class="rate-label">尚未報到</div>
+    </div>
+  </div>
+  <div class="rate-card" style="margin-top:12px">
+    <div class="progress-label">
+      <span>報到進度</span>
+      <span id="rateProgressLabel">0 / 0</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div class="map-tooltip" id="tooltip"></div>
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ================================================================
+// 設定：換成你的 Google Apps Script 網址
+// ================================================================
+const GAS_URL = "https://script.google.com/macros/s/AKfycbw5xOV-FtsdR6PfWBN1xQQiSGSu3dzzs6Z63mfsUAbOXydkENJsCB-uLqPlsYn5bvB2WQ/exec";
+// ================================================================
+
+
+// 桌子座標（viewBox -4 5 118 52）
+const TABLE_POS = {
+  2:{x:107,y:20}, 3:{x:107,y:34}, 4:{x:107,y:48},
+  5:{x:98,y:27},  6:{x:98,y:41},  7:{x:98,y:55},
+  8:{x:89,y:20},  9:{x:89,y:34}, 10:{x:89,y:48},
+  11:{x:80,y:27},12:{x:80,y:41}, 13:{x:80,y:55},
+  14:{x:71,y:34},15:{x:71,y:48},
+  16:{x:62,y:41},17:{x:62,y:55},
+  18:{x:49,y:27},19:{x:49,y:41},20:{x:49,y:55},
+  21:{x:40,y:20},22:{x:40,y:34},23:{x:40,y:48},
+  24:{x:31,y:27},25:{x:31,y:41},26:{x:31,y:55},
+  27:{x:22,y:20},28:{x:22,y:34},29:{x:22,y:48},
+  30:{x:13,y:27},  31:{x:13,y:41}, 32:{x:13,y:55},
+  33:{x:4,y:20},  34:{x:4,y:34}, 35:{x:4,y:48},
+};
+
+let guests = [], selectedGuest = null, highlightedTable = null, useDemo = true;
+
+// ── Init ──────────────────────────────────────────────────────
+(async function init() {
+  if (GAS_URL.includes("YOUR_SCRIPT_ID")) {
+    guests = DEMO_GUESTS.map(g => ({...g}));
+  } else {
+    try {
+      const res = await fetch(GAS_URL + "?action=getGuests");
+      const data = await res.json();
+      if (data.guests) { guests = data.guests; useDemo = false; }
+    } catch(e) {
+      guests = DEMO_GUESTS.map(g => ({...g}));
+      showToast("⚠️ 無法連線，使用示範資料","warning");
+    }
+  }
+  if (!useDemo) document.getElementById("demoLabel").style.display = "none";
+  updateStats();
+  buildMap();
+})();
+
+// ── Map Build ─────────────────────────────────────────────────
+function buildMap() {
+  const svg = document.getElementById("venueMap");
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs) => {
+    const e = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k,v));
+    return e;
+  };
+  const txt = (x, y, text, attrs) => {
+    const t = el("text", {x, y, "text-anchor":"middle", "font-family":"'Noto Serif TC',serif", ...attrs});
+    t.textContent = text; return t;
+  };
+
+  // 外牆
+  svg.appendChild(el("rect",{x:-3,y:6,width:116,height:65,fill:"#f9f6f0",stroke:"#c8a84b","stroke-width":.5,rx:1.5}));
+  // 舞台
+  svg.appendChild(el("rect",{x:43,y:6,width:24,height:7,fill:"#e8d9b0",stroke:"#b8972a","stroke-width":.5,rx:.8}));
+  svg.appendChild(txt(55,10.5,"舞　台",{fill:"#8B6914","font-size":2.8,"font-weight":"600"}));
+  // 紅毯
+  svg.appendChild(el("rect",{x:54,y:20,width:2.5,height:35,fill:"rgba(180,0,0,.3)",stroke:"rgba(180,0,0,.35)","stroke-width":.2}));
+  // 主桌
+  svg.appendChild(el("circle",{cx:65,cy:23,r:6,fill:"rgba(180,0,0,.1)",stroke:"#c04040","stroke-width":.8}));
+  svg.appendChild(txt(65,23.6,"主桌",{fill:"#8B2020","font-size":2.8,"font-weight":"600"}));
+  // 入口
+  svg.appendChild(el("rect",{x:45,y:67.5,width:20,height:3.5,fill:"none",stroke:"#b8972a","stroke-width":.5,"stroke-dasharray":"1.2,.6"}));
+  svg.appendChild(txt(55,70,"入 口",{fill:"#8B6914","font-size":2.2}));
+  // 圖例
+  [[70,67.5,"rgba(46,139,58,.15)","rgba(46,139,58,.6)","全桌已到"],
+   [85,67.5,"rgba(212,175,55,.2)","rgba(180,140,20,.55)","部分已到"],
+   [101,67.5,"rgba(255,255,255,.9)","rgba(100,140,180,.5)","尚未到"]]
+  .forEach(([cx,cy,fill,stroke,label]) => {
+    svg.appendChild(el("circle",{cx,cy,r:1.5,fill,stroke,"stroke-width":.5}));
+    svg.appendChild(txt(cx+2.5,cy+.6,label,{fill:"#7a6030","font-size":1.9,"text-anchor":"start"}));
+  });
+
+  // 圓桌
+  Object.entries(TABLE_POS).forEach(([num, pos]) => {
+    const n = parseInt(num);
+    const g = document.createElementNS(ns,"g");
+    g.setAttribute("class","t-group"); g.setAttribute("data-table",n); g.style.cursor="pointer";
+    const circle = el("circle",{cx:pos.x,cy:pos.y,r:4,fill:"rgba(255,255,255,.9)",stroke:"rgba(100,140,180,.6)","stroke-width":.5});
+    const ring   = el("circle",{cx:pos.x,cy:pos.y,r:5.3,fill:"none",stroke:"#b8860b","stroke-width":.6,"stroke-dasharray":"1,.8",opacity:0});
+    const label  = document.createElementNS(ns,"text");
+    label.setAttribute("x",pos.x); label.setAttribute("y",pos.y+.85);
+    label.setAttribute("text-anchor","middle"); label.setAttribute("font-family","'Noto Serif TC',serif");
+    label.setAttribute("font-size","2.6"); label.setAttribute("fill","#3a5070");
+    label.textContent = n;
+    g.appendChild(circle); g.appendChild(ring); g.appendChild(label);
+    g.addEventListener("click", () => onTableClick(n));
+    g.addEventListener("mouseenter", e => showTooltip(n, e));
+    g.addEventListener("mouseleave", hideTooltip);
+    svg.appendChild(g);
+  });
+
+  updateMap();
+}
+
+function updateMap() {
+  document.querySelectorAll(".t-group").forEach(g => {
+    const n = parseInt(g.dataset.table);
+    const circle = g.querySelectorAll("circle")[0];
+    const ring   = g.querySelectorAll("circle")[1];
+    const label  = g.querySelector("text");
+    const tg = guests.filter(x => x.table === n);
+    const allDone  = tg.length > 0 && tg.every(x => x.checked);
+    const someDone = tg.some(x => x.checked);
+    const isHL = highlightedTable === n;
+    if (isHL) {
+      circle.setAttribute("fill","rgba(212,175,55,.28)"); circle.setAttribute("stroke","#b8860b"); circle.setAttribute("stroke-width","0.9");
+      ring.setAttribute("opacity","1"); label.setAttribute("fill","#5a3e10");
+    } else if (allDone) {
+      circle.setAttribute("fill","rgba(46,139,58,.15)"); circle.setAttribute("stroke","rgba(46,139,58,.6)"); circle.setAttribute("stroke-width","0.5");
+      ring.setAttribute("opacity","0"); label.setAttribute("fill","#1b5e20");
+    } else if (someDone) {
+      circle.setAttribute("fill","rgba(212,175,55,.15)"); circle.setAttribute("stroke","rgba(180,140,20,.55)"); circle.setAttribute("stroke-width","0.5");
+      ring.setAttribute("opacity","0"); label.setAttribute("fill","#7a5a10");
+    } else {
+      circle.setAttribute("fill","rgba(255,255,255,.9)"); circle.setAttribute("stroke","rgba(100,140,180,.6)"); circle.setAttribute("stroke-width","0.5");
+      ring.setAttribute("opacity","0"); label.setAttribute("fill","#3a5070");
+    }
+  });
+}
+
+// ── Map Zoom / Pan ────────────────────────────────────────────
+let mapScale = 1, mapX = 0, mapY = 0;
+let isPanning = false, startX, startY, startMapX, startMapY;
+let lastDist = null;
+
+function applyTransform() {
+  document.getElementById("mapInner").style.transform = `translate(${mapX}px,${mapY}px) scale(${mapScale})`;
+}
+function zoomMap(factor) {
+  mapScale = Math.min(4, Math.max(1, mapScale * factor));
+  applyTransform();
+}
+function resetMap() { mapScale=1; mapX=0; mapY=0; applyTransform(); }
+
+const outer = document.getElementById("mapOuter");
+
+// Mouse pan
+outer.addEventListener("mousedown", e => {
+  if (e.button !== 0) return;
+  isPanning=true; startX=e.clientX; startY=e.clientY; startMapX=mapX; startMapY=mapY;
+});
+document.addEventListener("mousemove", e => {
+  if (!isPanning) return;
+  mapX = startMapX + e.clientX - startX;
+  mapY = startMapY + e.clientY - startY;
+  applyTransform();
+});
+document.addEventListener("mouseup", () => { isPanning=false; });
+
+// Touch pan & pinch
+outer.addEventListener("touchstart", e => {
+  if (e.touches.length === 2) {
+    lastDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  } else if (e.touches.length === 1) {
+    isPanning=true; startX=e.touches[0].clientX; startY=e.touches[0].clientY; startMapX=mapX; startMapY=mapY;
+  }
+}, {passive:true});
+outer.addEventListener("touchmove", e => {
+  if (e.touches.length === 2) {
+    const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (lastDist) { mapScale = Math.min(4, Math.max(1, mapScale * dist / lastDist)); applyTransform(); }
+    lastDist = dist;
+  } else if (e.touches.length === 1 && isPanning) {
+    mapX = startMapX + e.touches[0].clientX - startX;
+    mapY = startMapY + e.touches[0].clientY - startY;
+    applyTransform();
+  }
+}, {passive:true});
+outer.addEventListener("touchend", () => { isPanning=false; lastDist=null; });
+
+// Scroll wheel zoom
+outer.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomMap(e.deltaY < 0 ? 1.15 : 0.87);
+}, {passive:false});
+
+// ── Table click ───────────────────────────────────────────────
+function onTableClick(n) {
+  highlightedTable = highlightedTable === n ? null : n;
+  updateMap();
+  renderTableDetail(n);
+  if (selectedGuest && selectedGuest.table !== n) {
+    selectedGuest = null;
+    document.getElementById("guestPanel").style.display = "none";
+  }
+}
+
+function renderTableDetail(n) {
+  const el = document.getElementById("tableDetail");
+  if (highlightedTable !== n) { el.style.display="none"; return; }
+  const tg = guests.filter(g => g.table === n);
+  document.getElementById("tdTitle").textContent = `第 ${n} 桌賓客（${tg.length} 人）`;
+  const chips = document.getElementById("tdChips");
+  chips.innerHTML = "";
+  if (!tg.length) { chips.innerHTML = `<span style="font-size:13px;opacity:.4">此桌尚無資料</span>`; }
+  else tg.forEach(g => {
+    const btn = document.createElement("button");
+    btn.className = "td-chip" + (g.checked?" ck":"");
+    btn.textContent = (g.checked?"✓ ":"") + g.name;
+    btn.onclick = () => selectGuest(g);
+    chips.appendChild(btn);
+  });
+  el.style.display = "block";
+}
+
+// ── Tooltip ───────────────────────────────────────────────────
+function showTooltip(n, e) {
+  const tg = guests.filter(g => g.table === n);
+  if (!tg.length) return;
+  const tt = document.getElementById("tooltip");
+  tt.innerHTML = `<div class="tt-title">第 ${n} 桌</div>` +
+    tg.map(g => `<div class="tt-guest${g.checked?" ck":""}">${g.checked?"✓ ":""}${g.name}</div>`).join("");
+  tt.style.display = "block";
+  tt.style.left = (e.clientX + 12) + "px";
+  tt.style.top  = (e.clientY + 12) + "px";
+}
+function hideTooltip() { document.getElementById("tooltip").style.display="none"; }
+
+// ── Search ────────────────────────────────────────────────────
+document.getElementById("searchInput").addEventListener("input", function() {
+  const q = this.value.trim();
+  document.getElementById("clearBtn").style.display = q ? "block" : "none";
+  if (!q) { closeDropdown(); return; }
+  renderDropdown(guests.filter(g => g.name.includes(q)));
+});
+
+function renderDropdown(results) {
+  const dd = document.getElementById("dropdown");
+  dd.querySelectorAll(".drop-item").forEach(e => e.remove());
+  document.getElementById("noResult").style.display = results.length ? "none" : "block";
+  results.forEach(g => {
+    const btn = document.createElement("button");
+    btn.className = "drop-item";
+    btn.innerHTML = `<span>${g.name}</span><span class="d-tbl">桌 ${g.table}</span>`;
+    btn.onclick = () => selectGuest(g);
+    dd.appendChild(btn);
+  });
+  dd.style.display = "block";
+}
+function closeDropdown() { document.getElementById("dropdown").style.display="none"; }
+
+function clearSearch() {
+  document.getElementById("searchInput").value = "";
+  document.getElementById("clearBtn").style.display = "none";
+  closeDropdown();
+  selectedGuest = null; highlightedTable = null;
+  document.getElementById("guestPanel").style.display = "none";
+  document.getElementById("tableDetail").style.display = "none";
+  updateMap();
+}
+
+function selectGuest(g) {
+  selectedGuest = g; highlightedTable = g.table;
+  document.getElementById("searchInput").value = g.name;
+  document.getElementById("clearBtn").style.display = "block";
+  closeDropdown();
+  renderGuestPanel(); renderTableDetail(g.table); updateMap();
+}
+
+function renderGuestPanel() {
+  const g = selectedGuest;
+  document.getElementById("gName").textContent = g.name;
+  document.getElementById("gTable").textContent = g.table;
+  document.getElementById("gRelation").textContent = g.relation;
+  const badge = document.getElementById("gBadge");
+  badge.textContent = g.checked ? "✓ 已報到" : "待報到";
+  badge.className = "badge " + (g.checked ? "badge-done" : "badge-pending");
+  const tms = guests.filter(x => x.table === g.table);
+  document.getElementById("tmLabel").textContent = `同桌賓客（${tms.length} 人）`;
+  const list = document.getElementById("tmList");
+  list.innerHTML = "";
+  tms.forEach(tm => {
+    const row = document.createElement("div");
+    row.className = "tm-row " + (tm.name === g.name ? "me" : "other");
+    row.innerHTML = `<div><span class="tm-name">${tm.name}</span><span class="tm-rel">${tm.relation}</span></div>`
+      + (tm.checked
+        ? `<span class="done-mark">✓ 已到</span>`
+        : `<button class="btn-sm" onclick="checkinByName('${tm.name}')">報到</button>`);
+    list.appendChild(row);
+  });
+  const btn = document.getElementById("mainCheckinBtn");
+  btn.style.display = g.checked ? "none" : "block";
+  btn.textContent = "✓ 確認報到"; btn.disabled = false;
+  document.getElementById("guestPanel").style.display = "block";
+}
+
+// ── Check-in ──────────────────────────────────────────────────
+async function checkinSelected() { if (selectedGuest && !selectedGuest.checked) await doCheckin(selectedGuest.name); }
+async function checkinByName(name) { await doCheckin(name); }
+
+async function doCheckin(name) {
+  const g = guests.find(x => x.name === name);
+  if (!g || g.checked) { showToast(`${name} 已完成報到`,"warning"); return; }
+  const btn = document.getElementById("mainCheckinBtn");
+  btn.disabled=true; btn.textContent="處理中…";
+  try {
+    if (!useDemo) await fetch(`${GAS_URL}?action=checkin&name=${encodeURIComponent(name)}`);
+    g.checked = true;
+    if (selectedGuest?.name === name) selectedGuest.checked = true;
+    showToast(`🎉 ${name} 報到成功！第 ${g.table} 桌`,"success");
+  } catch(e) { showToast("❌ 報到失敗，請重試","error"); }
+  updateStats(); updateMap();
+  if (selectedGuest) renderGuestPanel();
+  if (highlightedTable) renderTableDetail(highlightedTable);
+}
+
+// ── Stats ─────────────────────────────────────────────────────
+function updateStats() {
+  const checked = guests.filter(g => g.checked).length;
+  const total   = guests.length;
+  const pct     = total ? Math.round(checked / total * 100) : 0;
+  document.getElementById("rateChecked").textContent = checked;
+  document.getElementById("rateTotal").textContent   = total;
+  document.getElementById("ratePct").textContent     = pct + "%";
+  document.getElementById("ratePending").textContent = total - checked;
+  document.getElementById("rateProgressLabel").textContent = `${checked} / ${total}`;
+  document.getElementById("progressFill").style.width = pct + "%";
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type="success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = type; t.style.display="block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display="none", 3000);
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest(".search-col") && !e.target.closest("#dropdown")) closeDropdown();
+});
+</script>
+</body>
+</html>
